@@ -6,6 +6,10 @@ Cheesy is a native Mac app for managing GameCube SD cards that run
 [Swiss](https://github.com/emukidid/swiss-gc). It prepares the card, installs Swiss, and keeps the card
 in sync with a folder of games on your Mac or network. It needs macOS 26 or later.
 
+It exists because copying games to a card with Finder tends to cause "too fragmented" errors in Swiss.
+Finder can leave a game scattered across the card in many pieces, and Swiss can't load a game that is
+split into too many. Cheesy writes each game in one piece instead.
+
 ## Features
 
 - **Installs and updates Swiss** for PicoBoot, PicoLoader, FlippyDrive, GC Loader, SD2SP2, Action Replay
