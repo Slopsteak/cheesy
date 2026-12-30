@@ -1,79 +1,79 @@
-# Cheesy
+<p align="center">
+  <img src="docs/header.png" alt="Cheesy" width="640">
+</p>
 
-A native macOS app (SwiftUI, Liquid Glass, macOS 26+) for managing GameCube SD cards that run
-[Swiss](https://github.com/emukidid/swiss-gc), with game libraries on local folders or SMB shares.
+Cheesy is a native Mac app for managing GameCube SD cards that run
+[Swiss](https://github.com/emukidid/swiss-gc). It prepares the card, installs Swiss, and keeps the card
+in sync with a folder of games on your Mac or network. It needs macOS 26 or later.
 
-## What it does
+It exists because copying games to a card with Finder tends to cause "too fragmented" errors in Swiss.
+Finder can leave a game scattered across the card in many pieces, and Swiss can't load a game that is
+split into too many. Cheesy writes each game in one piece instead.
 
-- **Swiss and GBI**: detects the installed versions (reading the version from inside the DOL), checks
-  GitHub / Extrems' Corner for releases, and installs or updates in place. Settings, game configs,
-  cheats and saves on the card stay untouched.
-- **Libraries**: local folders or SMB shares. Disc metadata and banners are read from ISO, NKit, TGC,
-  CISO, GCZ and RVZ/WIA (zstd) images and cached.
-- **Syncing**: "Sync to…" in a library compares it with each card in both directions. Games
-  missing from the card are installed; games on the card that the library lacks are copied into
-  the library (keeping their folder below `Games/`; this direction can be switched off). Games
-  are matched by game ID, disc and revision, so a converted ISO on the card matches its RVZ or
-  GCZ original, then by a 64-sample fingerprint. Formats Swiss can't boot are converted first,
-  into the library's `.swissmanager/converted` folder. Nothing in a library is deleted or
-  overwritten, and per-game Swiss configs are synced both ways (newest wins).
-- **NKit conversion** (default; Settings › Converting switches to plain ISO): conversions write
-  NKit images, which leave out the filler between a disc's files and boot in Swiss directly.
-  Full-size ISOs that NKit shrinks by 5% or more are converted too, and a sync replaces a card's
-  full ISO with the NKit copy. The writer (`Disc/NKit.swift`, hot loops in `Disc/nkit_junk.c`)
-  follows Nanook's NKit exactly, so its output is byte-identical to NKit's. Each new image is
-  rebuilt in memory and only kept if its CRC matches the original disc. Diagnostic discs and
-  trimmed images stay ISO.
-- **No fragmentation**: files are written sequentially with `F_NOCACHE`. macOS's FAT driver fills
-  gaps first-fit and ignores `F_ALLOCATECONTIG`, so before each large file the app reads the card's
-  free-space map and reserves the gaps with a preallocated filler file (see `FreeSpaceProbe.swift`).
-  Card Health reads the FAT directly and can rewrite fragmented files or rebuild the whole card.
-- **Formatting**: FAT32 (or exFAT) with the cluster size chosen for the card and the data region
-  aligned to 4 MiB erase blocks. Afterwards it writes the markers that stop Spotlight, fseventsd,
-  Trash and Time Machine from writing to the card.
-- **Clean unmount**: the sidebar eject button removes `._*`, `.DS_Store` and similar files (found with
-  raw `readdir`, because Foundation hides `._*` files on FAT) before ejecting.
-- **Config editor**: global `swiss/settings/global.ini` and per-game `swiss/settings/game/<ID>.ini`.
+## Features
 
-## Building
+- **Installs and updates Swiss** for PicoBoot, PicoLoader, FlippyDrive, GC Loader, SD2SP2, Action Replay
+  and the Wii Homebrew Channel, and Game Boy Interface too. Your settings and saves stay on the card.
+- **Syncs game libraries** from local folders or SMB shares to your cards, and copies games that only
+  the card has back to the library.
+- **Reads ISO, NKit, CISO, GCZ, TGC, RVZ and WIA**, with titles and banners. Formats Swiss can't boot are
+  converted automatically, and your originals are kept.
+- **Saves space with NKit.** Filler data is left out, and every converted game is checked against the
+  original disc.
+- **Prevents fragmentation**, which can stop Swiss from loading a game, and repairs cards that already
+  have it.
+- **Formats cards** as FAT32 or exFAT with settings suited to Swiss.
+- **Edits Swiss settings**, both global and per game.
+- **Ejects cleanly**, removing the hidden files macOS leaves on cards.
 
-Open `SwissManager.xcodeproj` and run the `SwissManager` scheme. The project signs ad hoc. Sign with
-your own Apple Development identity if you rebuild often, because macOS's "removable volume" privacy
-grant is tied to the signature:
+## Quick start
 
-```sh
-xcodebuild -project SwissManager.xcodeproj -scheme SwissManager -derivedDataPath build/DerivedData \
-  CODE_SIGN_IDENTITY="Apple Development" build
-```
+This sets up a new SD card with Swiss and a folder of games. You need a GameCube or Wii that can already
+start Swiss from an SD card, for example through one of the mods or loaders listed above.
 
-Tests use Swift Testing. Fixtures come from a backup of a real card (`SWISS_TEST_CARD`), and the FAT
-integration tests use a small FAT32 disk image mounted at `/Volumes/TESTCARD`. The destructive format
-test only runs on a separate scratch image you name with
-`TEST_RUNNER_SWISS_TEST_FORMAT_VOLUME=/Volumes/FMTTEST`. Use a different `-derivedDataPath` for
-tests than for the app you run, because the test build is coverage-instrumented.
-`TEST_RUNNER_SWISS_TEST_NKIT` (NKit images made by Nanook's NKit, separated by `|`) checks that each
-rebuilds to its original disc and converts back to the same bytes; `TEST_RUNNER_SWISS_TEST_ISO`
-converts real full-size ISOs.
+1. **Install Cheesy.** Download the DMG from the
+   [latest release](https://github.com/Slopsteak/cheesy/releases/latest), open it, and drag Cheesy to
+   Applications.
+2. **Insert the SD card** and open Cheesy. Allow access to removable volumes when macOS asks. The card
+   appears in the sidebar under **Swiss**. If it doesn't, click **+** next to **Swiss** and choose it.
+3. **Format the card.** Select it, open **Card Actions** (the **…** button in the toolbar) and choose
+   **Format Card…**. Keep the suggested FAT32 settings, turn off **Keep my files**, type the card's name
+   and click **Erase**. **This erases everything on the card, so check that you selected the right one.**
+4. **Install Swiss.** Click **Install Swiss…**, choose your **Boot Method**, and click **Install**.
+5. **Add your games.** Click **+** next to **Library**, choose **Local Folder…**, pick the folder that
+   holds your games, and click **Add**.
+6. **Copy them to the card.** With the library selected, click **Sync to…**, then **Sync** next to your
+   card. To copy only some games, select them first. macOS may ask for your password, because Cheesy
+   reads the card directly to keep each game in one piece.
+7. **Eject.** When the sync finishes, click the eject button next to the card in the sidebar. Put the
+   card in your console, start Swiss, and open the **Games** folder.
 
-## Privileges
+When you add games to the folder later, repeat steps 6 and 7.
 
-Most USB card readers' raw devices belong to root. Card Health, gap-aware placement and
-formatting open the device through Apple's `/usr/libexec/authopen`, which asks for an
-administrator password (with the app's own prompt) and passes the open file descriptor back to
-the app. Everything else happens in the app process: the FAT is read in-process, and
-`newfs_msdos` / `newfs_exfat` get the device as their stdin. No root helper runs.
+## AI usage disclosure
 
-`authopen` checks the app's **Removable Volumes** permission, so allow that when macOS asks.
-Disk images need no password. Gap-aware placement can be turned off in Settings.
+Cheesy was built with heavy use of AI coding tools, including Anthropic's Claude. That covers the code,
+the tests and this documentation. Expect mistakes a human author might not have made, and please
+[report](https://github.com/Slopsteak/cheesy/issues) any you find.
 
-For debugging, `Cheesy --analyze-fat /dev/rdiskNsM out.json` writes a fragmentation
-report (run it with `sudo` for a real card reader).
+The app itself has no AI features and sends none of your data to an AI service.
 
-## Other consoles
+## Liability warning
 
-Console specifics live behind `ConsolePlatform`, `LoaderComponent`, `ConfigSpec` and `StorageBackend`
-(`Platform/`). A PS2 / PSBBN version would add a `PS2Platform` and an APA/PFS `StorageBackend`, since
-PSBBN drives aren't FAT and macOS can't mount them.
+**Use Cheesy at your own risk.** It formats drives, and it rewrites and deletes files on SD cards. A bug, a
+failing card or a wrong click can cause permanent data loss. Back up your cards, saves and games first.
+
+Cheesy is provided "as is", without warranty of any kind. To the extent the law allows, its authors and
+contributors are not liable for lost data, damaged hardware or any other harm that comes from using it.
+
+Cheesy includes no games. Use only games you have the legal right to copy. It is an independent project,
+not affiliated with or endorsed by Nintendo, or by the makers of Swiss, Game Boy Interface or the
+hardware named here.
+
+## Development
+
+Open `SwissManager.xcodeproj` in Xcode 26 or later and run the `SwissManager` scheme.
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) covers how the app works, tests and releases.
 
 ## Third-party code
 
