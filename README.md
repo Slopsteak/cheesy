@@ -34,9 +34,7 @@ start Swiss from an SD card, for example through one of the mods or loaders list
    appears in the sidebar under **Swiss**. If it doesn't, click **+** next to **Swiss** and choose it.
 3. **Format the card.** Select it, open **Card Actions** (the **…** button in the toolbar) and choose
    **Format Card…**. Keep the suggested FAT32 settings, turn off **Keep my files**, type the card's name
-   and click **Erase**.
-   > [!WARNING]
-   > This erases everything on the card. Check that you selected the right one.
+   and click **Erase**. **This erases everything on the card, so check that you selected the right one.**
 4. **Install Swiss.** Click **Install Swiss…**, choose your **Boot Method**, and click **Install**.
 5. **Add your games.** Click **+** next to **Library**, choose **Local Folder…**, pick the folder that
    holds your games, and click **Add**.
