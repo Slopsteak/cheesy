@@ -1,0 +1,136 @@
+# Pushing a tag such as v1.2.3 builds Cheesy, signs it with a Developer ID, has Apple
+# notarize it, and attaches the DMG to a GitHub release. A tag with a suffix, such as
+# v1.2.3-beta.1, becomes a pre-release.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   MACOS_CERTIFICATE_P12       Developer ID Application certificate and key, .p12 as base64
+#   MACOS_CERTIFICATE_PASSWORD  password chosen when exporting that .p12
+#   NOTARY_KEY                  App Store Connect API key, the full text of the .p8 file
+#   NOTARY_KEY_ID               that key's Key ID
+#   NOTARY_ISSUER_ID            the Issuer ID shown above the list of keys
+#
+# Pull requests that change this file run the same steps with an ad hoc signature, no
+# notarization and no release, because they don't get the secrets.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  pull_request:
+    paths: [.github/workflows/release.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  dmg:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      RELEASING: ${{ github.event_name == 'push' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read version from tag
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || 'v0.0.0' }}
+        run: |
+          semver='^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+          if [[ ! $TAG =~ $semver ]]; then
+            echo "::error::$TAG is not v<semantic version>, for example v1.2.3"
+            exit 1
+          fi
+          {
+            echo "TAG=$TAG"
+            echo "APP_VERSION=${BASH_REMATCH[1]}"
+            echo "PRERELEASE=${BASH_REMATCH[2]:+true}"
+            echo "DMG=Cheesy-${TAG#v}.dmg"
+          } >> "$GITHUB_ENV"
+
+      - name: Import signing certificate
+        if: env.RELEASING == 'true'
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          for name in CERTIFICATE CERTIFICATE_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+            if [[ -z ${!name} ]]; then
+              echo "::error::A signing secret is missing ($name). The list is at the top of release.yml."
+              exit 1
+            fi
+          done
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(uuidgen)
+          base64 --decode <<< "$CERTIFICATE" > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          identity=$(security find-identity -p codesigning "$keychain" | awk '/Developer ID Application/ { print $2; exit }')
+          if [[ -z $identity ]]; then
+            echo "::error::MACOS_CERTIFICATE_P12 has no Developer ID Application certificate with its private key"
+            exit 1
+          fi
+          echo "SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          xcodebuild -project SwissManager.xcodeproj -scheme SwissManager -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData \
+            MARKETING_VERSION="$APP_VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" build
+
+      - name: Sign app and create DMG
+        run: |
+          # Notarization needs the hardened runtime and a secure timestamp.
+          if [[ -n $SIGN_IDENTITY ]]; then
+            sign=(codesign --force --timestamp --sign "$SIGN_IDENTITY")
+          else
+            sign=(codesign --force --sign -)
+          fi
+          mkdir -p build/dmg
+          ditto build/DerivedData/Build/Products/Release/Cheesy.app build/dmg/Cheesy.app
+          "${sign[@]}" --options runtime build/dmg/Cheesy.app
+          codesign --verify --strict --verbose=2 build/dmg/Cheesy.app
+          ln -s /Applications build/dmg/Applications
+          hdiutil create -volname Cheesy -srcfolder build/dmg -fs HFS+ -format UDZO "$DMG"
+          "${sign[@]}" "$DMG"
+
+      - name: Notarize
+        if: env.RELEASING == 'true'
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          key="$RUNNER_TEMP/notary.p8"
+          printf '%s\n' "$NOTARY_KEY" > "$key"
+          login=(--key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID")
+          result=$(xcrun notarytool submit "$DMG" "${login[@]}" --wait --output-format json)
+          echo "$result"
+          if [[ $(jq -r .status <<< "$result") != Accepted ]]; then
+            xcrun notarytool log "$(jq -r .id <<< "$result")" "${login[@]}"
+            echo "::error::Apple did not accept the DMG for notarization. Its log is above."
+            exit 1
+          fi
+          xcrun stapler staple "$DMG"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+
+      - name: Publish release
+        if: env.RELEASING == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$DMG" --clobber
+          else
+            gh release create "$TAG" "$DMG" --title "Cheesy ${TAG#v}" --generate-notes --verify-tag ${PRERELEASE:+--prerelease}
+          fi
