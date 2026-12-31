@@ -100,6 +100,7 @@ jobs:
           "${sign[@]}" --options runtime build/dmg/Cheesy.app
           codesign --verify --strict --verbose=2 build/dmg/Cheesy.app
           ln -s /Applications build/dmg/Applications
+          cp LICENSE build/dmg/LICENSE.txt
           hdiutil create -volname Cheesy -srcfolder build/dmg -fs HFS+ -format UDZO "$DMG"
           "${sign[@]}" "$DMG"
 

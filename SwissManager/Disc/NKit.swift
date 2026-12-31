@@ -85,6 +85,10 @@ enum CRC32 {
 
     /// The big-endian value to store at `offset` (where the file currently has 0) so that
     /// a file of `length` bytes whose CRC is `crc` gets the CRC `target` instead.
+    ///
+    /// Ported in 2026 from NKit's CrcForce.cs, itself a port of Project Nayuki's forcecrc32:
+    /// Copyright (c) Project Nayuki, GNU GPL version 3 or later.
+    /// https://www.nayuki.io/page/forcing-a-files-crc-to-any-value
     static func force(crc: UInt32, length: UInt64, target: UInt32, offset: UInt64) -> UInt32 {
         let poly: UInt64 = 0x1_04C1_1DB7
         func mul(_ a: UInt64, _ b: UInt64) -> UInt64 {

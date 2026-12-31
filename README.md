@@ -75,9 +75,16 @@ hardware named here.
 Open `SwissManager.xcodeproj` in Xcode 26 or later and run the `SwissManager` scheme.
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) covers how the app works, tests and releases.
 
-## Third-party code
+## License
 
-`SwissManager/Vendor/zstd`: the zstd decompressor (single-file build of v1.5.7), BSD license.
+Cheesy is licensed under the [GNU General Public License, version 3](LICENSE). If you distribute Cheesy or
+a modified version of it, you must offer its source code under the same license.
 
-`SwissManager/Disc/NKit.swift` and `nkit_junk.c`: ported from Nanook's NKit v1 (junk generator, NKit
-writer and reader, CRC forcing), MIT License, Copyright (c) 2019 Nanook.
+It includes code from these projects. Their notices are in [NOTICE.txt](SwissManager/NOTICE.txt).
+
+- [Project Nayuki](https://www.nayuki.io/page/forcing-a-files-crc-to-any-value): CRC forcing, GPL version 3
+  or later. Used in `SwissManager/Disc/NKit.swift`.
+- [NKit v1](https://github.com/Nanook/NKitv1) by Nanook: junk generator, NKit writer and reader, MIT License.
+  Used in `SwissManager/Disc/NKit.swift` and `nkit_junk.c`.
+- [Zstandard](https://github.com/facebook/zstd): decompressor (single-file build of v1.5.7), BSD License.
+  Used in `SwissManager/Vendor/zstd`.

@@ -270,13 +270,13 @@ Shown on the game's Info tab and as a tooltip on its red ⛔ in the grid. If it 
 | 188 | {format} does not need conversion | After “Unsupported disc format:”, converting | [DiscConverter.swift:24](SwissManager/Disc/DiscConverter.swift#L24) |
 | 189 | The converted copy failed its check, so it was not kept. Your original file is unchanged. ({detail}) | Full message, converting. {detail} is #190, #195–197, or “It does not rebuild the original disc exactly” | [DiscSource.swift:19](SwissManager/Disc/DiscSource.swift#L19) |
 | 190 | Converted image is invalid | {detail} in #189 | [DiscConverter.swift:46](SwissManager/Disc/DiscConverter.swift#L46) |
-| 191 | Disc header is truncated | After “The disc image is damaged:”, converting to NKit | [NKit.swift:285](SwissManager/Disc/NKit.swift#L285) |
-| 192 | Invalid FST location | After “The disc image is damaged:”, converting to NKit | [NKit.swift:292](SwissManager/Disc/NKit.swift#L292) |
-| 193 | Unaligned gap | After “The disc image is damaged:”, converting to NKit | [NKit.swift:333](SwissManager/Disc/NKit.swift#L333) |
-| 194 | Disc was not read to the end | After “The disc image is damaged:”, converting to NKit | [NKit.swift:356](SwissManager/Disc/NKit.swift#L356) |
-| 195 | Not an NKit image | {detail} in #189 | [NKit.swift:570](SwissManager/Disc/NKit.swift#L570) |
-| 196 | NKit rebuild lost its place after {file} (entry {number}, at {offset}, wrote {offset}) | {detail} in #189 | [NKit.swift:733](SwissManager/Disc/NKit.swift#L733) |
-| 197 | Rebuilt disc is {count} bytes, expected {count} | {detail} in #189 | [NKit.swift:740](SwissManager/Disc/NKit.swift#L740) |
+| 191 | Disc header is truncated | After “The disc image is damaged:”, converting to NKit | [NKit.swift:289](SwissManager/Disc/NKit.swift#L289) |
+| 192 | Invalid FST location | After “The disc image is damaged:”, converting to NKit | [NKit.swift:296](SwissManager/Disc/NKit.swift#L296) |
+| 193 | Unaligned gap | After “The disc image is damaged:”, converting to NKit | [NKit.swift:337](SwissManager/Disc/NKit.swift#L337) |
+| 194 | Disc was not read to the end | After “The disc image is damaged:”, converting to NKit | [NKit.swift:360](SwissManager/Disc/NKit.swift#L360) |
+| 195 | Not an NKit image | {detail} in #189 | [NKit.swift:574](SwissManager/Disc/NKit.swift#L574) |
+| 196 | NKit rebuild lost its place after {file} (entry {number}, at {offset}, wrote {offset}) | {detail} in #189 | [NKit.swift:737](SwissManager/Disc/NKit.swift#L737) |
+| 197 | Rebuilt disc is {count} bytes, expected {count} | {detail} in #189 | [NKit.swift:744](SwissManager/Disc/NKit.swift#L744) |
 | 198 | CISO header truncated | After “The disc image is damaged:” | [CompressedSources.swift:20](SwissManager/Disc/CompressedSources.swift#L20) |
 | 199 | Invalid CISO block size | After “The disc image is damaged:” | [CompressedSources.swift:22](SwissManager/Disc/CompressedSources.swift#L22) |
 | 200 | GCZ header truncated | After “The disc image is damaged:” | [CompressedSources.swift:80](SwissManager/Disc/CompressedSources.swift#L80) |
