@@ -75,7 +75,9 @@ Console specifics live behind `ConsolePlatform`, `LoaderComponent`, `ConfigSpec`
 (`Platform/`). A PS2 / PSBBN version would add a `PS2Platform` and an APA/PFS `StorageBackend`, since
 PSBBN drives aren't FAT and macOS can't mount them.
 
-## Releases
+## Pull requests and releases
+
+Every pull request is built and tested by [`ci.yml`](../.github/workflows/ci.yml).
 
 Pushing a tag such as `v1.2.3` runs [`release.yml`](../.github/workflows/release.yml), which builds,
 signs and notarizes the app and attaches the DMG to a GitHub release. The secrets it needs are listed

@@ -1,0 +1,33 @@
+# Builds Cheesy and runs its tests on every pull request. Signing, the DMG and releases are
+# in release.yml, which runs only on version tags.
+name: CI
+
+on: pull_request
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: |
+          xcodebuild -project SwissManager.xcodeproj -scheme SwissManager -destination 'platform=macOS' \
+            -derivedDataPath build/TestData build-for-testing
+
+      # Tests that need a real card, a disk image or real disc images skip themselves.
+      - name: Test
+        run: |
+          xcodebuild -project SwissManager.xcodeproj -scheme SwissManager -destination 'platform=macOS' \
+            -derivedDataPath build/TestData test-without-building

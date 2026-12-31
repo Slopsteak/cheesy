@@ -8,16 +8,11 @@
 #   NOTARY_KEY                  App Store Connect API key, the full text of the .p8 file
 #   NOTARY_KEY_ID               that key's Key ID
 #   NOTARY_ISSUER_ID            the Issuer ID shown above the list of keys
-#
-# Pull requests that change this file run the same steps with an ad hoc signature, no
-# notarization and no release, because they don't get the secrets.
 name: Release
 
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
-  pull_request:
-    paths: [.github/workflows/release.yml]
 
 permissions:
   contents: write
@@ -26,8 +21,6 @@ jobs:
   dmg:
     runs-on: macos-26
     timeout-minutes: 60
-    env:
-      RELEASING: ${{ github.event_name == 'push' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,7 +28,7 @@ jobs:
 
       - name: Read version from tag
         env:
-          TAG: ${{ github.event_name == 'push' && github.ref_name || 'v0.0.0' }}
+          TAG: ${{ github.ref_name }}
         run: |
           semver='^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
           if [[ ! $TAG =~ $semver ]]; then
@@ -50,7 +43,6 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Import signing certificate
-        if: env.RELEASING == 'true'
         env:
           CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -90,11 +82,7 @@ jobs:
       - name: Sign app and create DMG
         run: |
           # Notarization needs the hardened runtime and a secure timestamp.
-          if [[ -n $SIGN_IDENTITY ]]; then
-            sign=(codesign --force --timestamp --sign "$SIGN_IDENTITY")
-          else
-            sign=(codesign --force --sign -)
-          fi
+          sign=(codesign --force --timestamp --sign "$SIGN_IDENTITY")
           mkdir -p build/dmg
           ditto build/DerivedData/Build/Products/Release/Cheesy.app build/dmg/Cheesy.app
           "${sign[@]}" --options runtime build/dmg/Cheesy.app
@@ -104,7 +92,6 @@ jobs:
           "${sign[@]}" "$DMG"
 
       - name: Notarize
-        if: env.RELEASING == 'true'
         env:
           NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
@@ -124,7 +111,6 @@ jobs:
           spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
 
       - name: Publish release
-        if: env.RELEASING == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
