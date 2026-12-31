@@ -21,6 +21,19 @@ import Foundation
     }
 }
 
+@Suite struct NKitJunkTests {
+    /// A fixed answer: the round-trip tests use the generator on both sides, so they can't
+    /// notice when its output changes.
+    @Test func matchesKnownBlock() {
+        let count = NKitJunk.blockSize
+        var block = Data(count: count)
+        block.withUnsafeMutableBytes {
+            NKitJunk(id: Array("GTSE".utf8), disc: 1).read(at: UInt64(1000 * count), count: count, into: $0.baseAddress!)
+        }
+        #expect(CRC32.checksum(block) == 0x5C4F_1791)
+    }
+}
+
 /// Builds a full-length synthetic GameCube disc laid out like a mastered one: files with
 /// junk between them, a junk "file", a 32 KiB-aligned audio file, a zero-length file,
 /// a scrubbed (zeroed) gap and some data hidden in a gap.

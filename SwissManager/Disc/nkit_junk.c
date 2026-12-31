@@ -1,57 +1,65 @@
-//  Ported from Nanook's NKit (JunkStream.cs and Gaps.cs), MIT License, Copyright (c) 2019 Nanook.
+//  Junk generator: ported from Dolphin's LaggedFibonacciGenerator.cpp (CC0-1.0), with the disc
+//  seed from lfg.rs in nod (MIT License, Copyright 2021 Luke Street).
+//  Gap block test: ported from Gaps.cs in Nanook's NKit (MIT License, Copyright (c) 2019 Nanook).
 #include "nkit_junk.h"
 #include <string.h>
 
-static void advance(uint32_t *st) {
-    for (int k = 0; k < 0x20; k++) st[k] ^= st[k + 0x1E9];
-    for (int k = 0x20; k < 0x209; k++) st[k] ^= st[k - 0x20];
+// MARK: Junk generator
+
+enum { LFG_K = 521, LFG_J = 32, SEED_WORDS = 17, SECTOR_SIZE = 0x8000, BLOCK_SIZE = 0x40000 };
+
+static void lfg_forward(uint32_t *state) {
+    for (int i = 0; i < LFG_J; i++) state[i] ^= state[i + LFG_K - LFG_J];
+    for (int i = LFG_J; i < LFG_K; i++) state[i] ^= state[i - LFG_J];
 }
 
-static void seed(uint32_t sample, uint32_t *st) {
-    uint32_t num = 0;
-    for (int k = 0; k < 0x11; k++) {
-        for (int i = 0; i < 0x20; i++) {
-            sample *= 0x5D588B65u;
-            sample += 1;
-            num = (num >> 1) | (sample & 0x80000000u);
+/// Expands the seed in the first SEED_WORDS words, leaving `state` ready to be copied out as bytes.
+static void lfg_init(uint32_t *state) {
+    for (int i = SEED_WORDS; i < LFG_K; i++)
+        state[i] = (state[i - 17] << 23) ^ (state[i - 16] >> 9) ^ state[i - 1];
+    // The second byte of each word is taken from bit 18, not 16. Doing that and the byte swap
+    // here means output is a plain copy.
+    for (int i = 0; i < LFG_K; i++)
+        state[i] = __builtin_bswap32((state[i] & 0xFF00FFFFu) | ((state[i] >> 2) & 0x00FF0000u));
+    for (int i = 0; i < 4; i++) lfg_forward(state);
+}
+
+/// The seed mastering tools used for one 32 KiB sector, from the disc's ID and number.
+static void disc_seed(uint32_t *state, const uint8_t *id, uint8_t disc, uint32_t sector) {
+    const uint32_t mixed = (uint32_t)id[2] << 24 | (uint32_t)id[1] << 16
+        | (uint32_t)(uint8_t)(id[3] + id[2]) << 8 | (uint8_t)(id[0] + id[1]);
+    uint32_t n = ((mixed ^ disc) * 0x260BCD5u) ^ (sector * 0x1EF29123u);
+    for (int i = 0; i < SEED_WORDS; i++) {
+        state[i] = 0;
+        for (int bit = 0; bit < 32; bit++) {
+            n = n * 0x5D588B65u + 1;
+            state[i] = (state[i] >> 1) | (n & 0x80000000u);
         }
-        st[k] = num;
     }
-    st[0x10] ^= (st[0] >> 9) ^ (st[0x10] << 0x17);
-    for (int k = 1; k < 0x1F9; k++)
-        st[k + 0x10] = (st[k - 1] << 0x17) ^ (st[k] >> 9) ^ st[k + 15];
-    for (int i = 0; i < 3; i++) advance(st);
+    state[16] ^= (state[0] >> 9) ^ (state[16] << 23);
 }
 
 void nkit_junk_fill(const uint8_t *id, uint8_t disc, uint32_t block, uint64_t junk_length, uint8_t *out) {
-    uint32_t st[0x209];
-    const uint32_t id0 = id[0], id1 = id[1], id2 = id[2], id3 = id[3];
-    const uint32_t base = (((id2 << 8) | id1) << 16) | ((id3 + id2) << 8) | (id0 + id1);
-    uint32_t b = (block * 8u) * 0x1EF29123u;
-    int n = 0;
-    for (int i = 0; i < 0x40000; i += 4) {
-        if ((i & 0x7FFF) == 0) {
-            seed(((base ^ disc) * 0x260BCD5u) ^ b, st);
-            n = 520;
-            b += 0x1EF29123u;
+    uint32_t state[LFG_K];
+    for (uint32_t s = 0; s < BLOCK_SIZE / SECTOR_SIZE; s++) {
+        uint8_t *dst = out + s * SECTOR_SIZE;
+        size_t left = SECTOR_SIZE;
+        disc_seed(state, id, disc, block * (BLOCK_SIZE / SECTOR_SIZE) + s);
+        lfg_init(state);
+        while (left > sizeof state) {
+            memcpy(dst, state, sizeof state);
+            dst += sizeof state;
+            left -= sizeof state;
+            lfg_forward(state);
         }
-        n++;
-        if (n == 0x209) {
-            advance(st);
-            n = 0;
-        }
-        const uint32_t v = st[n];
-        out[i] = (uint8_t)(v >> 24);
-        out[i + 1] = (uint8_t)(v >> 18);  // sic: 18, not 16
-        out[i + 2] = (uint8_t)(v >> 8);
-        out[i + 3] = (uint8_t)v;
+        memcpy(dst, state, left);
     }
-    const uint64_t start = (uint64_t)block * 0x40000u;
-    if (start + 0x40000u > junk_length) {
-        uint64_t valid = junk_length > start ? junk_length - start : 0;
-        memset(out + valid, 0, 0x40000u - valid);
-    }
+    const uint64_t start = (uint64_t)block * BLOCK_SIZE;
+    const uint64_t valid = junk_length > start ? junk_length - start : 0;
+    if (valid < BLOCK_SIZE) memset(out + valid, 0, BLOCK_SIZE - valid);
 }
+
+// MARK: Gap block test
 
 int nkit_classify_block(const uint8_t *buf, const uint8_t *junk, int s, int e, int64_t nulls, int is_gap_start) {
     int t = s;
