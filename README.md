@@ -84,7 +84,9 @@ It includes code from these projects. Their notices are in [NOTICE.txt](SwissMan
 
 - [Project Nayuki](https://www.nayuki.io/page/forcing-a-files-crc-to-any-value): CRC forcing, GPL version 3
   or later. Used in `SwissManager/Disc/NKit.swift`.
-- [NKit v1](https://github.com/Nanook/NKitv1) by Nanook: junk generator, NKit writer and reader, MIT License.
+- [NKit v1](https://github.com/Nanook/NKitv1) by Nanook: NKit writer and reader, MIT License.
   Used in `SwissManager/Disc/NKit.swift` and `nkit_junk.c`.
+- [Dolphin](https://github.com/dolphin-emu/dolphin) (CC0) and [nod](https://github.com/encounter/nod) (MIT
+  License): junk generator. Used in `SwissManager/Disc/nkit_junk.c` and `WIADiscSource.swift`.
 - [Zstandard](https://github.com/facebook/zstd): decompressor (single-file build of v1.5.7), BSD License.
   Used in `SwissManager/Vendor/zstd`.
